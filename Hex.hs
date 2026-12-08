@@ -70,17 +70,17 @@ getWinner (game@(board, player, boardsize)) = lookup True (zip wins $ map snd st
 
         -- this function takes in a cell and a boardstate
         -- then returns a list of all cells with the same player adjacent to the given cell
-        adjSimilar :: Board -> Cell -> [Cell]
-        adjSimilar board (cell@(_,player)) = [ x | (x@(_,pl))<-(adjacents board cell), pl == player ]
+adjSimilar :: Board -> Cell -> [Cell]
+adjSimilar board (cell@(_,player)) = [ x | (x@(_,pl))<-(adjacents board cell), pl == player ]
 
         -- this function takes in a position and a boardstate
         -- then returns a list of all cells adjacent to the given position
-        adjacents :: Board -> Cell -> [Cell]
-        adjacents board ((x,y),_) = 
-          let cellMaybes = map (\pos -> (pos, lookup pos board)) [(x-1,y),(x+1,y),(x,y-1),(x+1,y-1),(x-1,y+1),(x,y+1)]
-              takeoutMaybe (a,b) = case b of Nothing -> Nothing
-                                             Just c -> Just (a,c)
-          in catMaybes $ map takeoutMaybe cellMaybes
+adjacents :: Board -> Cell -> [Cell]
+adjacents board ((x,y),_) = 
+    let cellMaybes = map (\pos -> (pos, lookup pos board)) [(x-1,y),(x+1,y),(x,y-1),(x+1,y-1),(x-1,y+1),(x,y+1)]
+        takeoutMaybe (a,b) = case b of Nothing -> Nothing
+                                       Just c -> Just (a,c)
+        in catMaybes $ map takeoutMaybe cellMaybes
 
 -- this function takes in a board and position
 -- then returns whether or not a cell exists in that position
