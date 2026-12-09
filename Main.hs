@@ -48,9 +48,18 @@ dispatch flags inputs errors
          then do putBestMoveVerbose game
                  putStrLn $ "The winner will be: " ++ (show $ whoWillWin game)
          else putBestMove game
-  | elem Interactive flags = return () -- WIP
-  | otherwise = return () -- WIP
-  where depth = getDepth flags
+  | elem Interactive flags = -- WIP
+    do game <- loadGame filePath
+       interactive game depth flags
+  | otherwise = -- handles no behaviour changing flag / prints decent move
+    do game <- loadGame filePath
+       if elem Verbose flags -- handles '-v' flag
+         then do putGoodMoveVerbose game depth
+                 putStrLn $ "The winner will be: " ++ (show $ whoMightWin game (fromInteger depth))
+         else putGoodMove game depth
+  where depth = case getDepth flags of
+                     Just d -> d
+                     Nothing -> 3
         move = getFlagMove flags
         isVerbose = elem Verbose flags
         filePath = getFilePath inputs
@@ -69,10 +78,15 @@ getDepth (_:flags) = getDepth flags
 getFlagMove :: [Flag] -> Maybe Move
 getFlagMove [] = Nothing
 getFlagMove ((FlagMove m):flags) = parseMove m
-  where parseMove str = case sequence $ map (readMaybe :: String -> Maybe Integer) $ splitOn "," str of
-                             Just (x:y:[]) -> Just (x-1,y-1)
-                             _ -> Nothing
 getFlagMove (_:flags) = getFlagMove flags
+
+-- takes in a String
+-- returns Just a Move if the string is formatted as "<col>,<row>"
+-- otherwise returns Nothing
+parseMove :: String -> Maybe Move
+parseMove str = case sequence $ map (readMaybe :: String -> Maybe Integer) $ splitOn "," str of
+                     Just (x:y:[]) -> Just (x-1,y-1)
+                     _ -> Nothing
 
 -- takes the list of inputs
 -- then if it contains a properly formatted filepath, returns the first one encountered
@@ -92,8 +106,8 @@ printHelp errors = putStrLn $ (unlines errors) ++ (usageInfo "Main [options] [fi
 -- based on the presence of the -v flag
 printGame :: [Flag] -> Game -> IO ()
 printGame flags game = if (elem Verbose flags)
-                         then putStr $ showGamePretty game
-                         else putStr $ showGame game
+                         then putStrLn $ showGamePretty game
+                         else putStrLn $ showGame game
 
 -- takes a Game and a FilePath
 -- then writes that Game to the location at the FilePath
@@ -118,3 +132,44 @@ putBestMoveVerbose :: Game -> IO ()
 putBestMoveVerbose (game@(_,active,_)) = putStrLn move
   where move = case bestMove game of Just m -> "The best move for " ++ (show active) ++ " is: " ++ (show m)
                                      Nothing -> "There are no moves that can be made."
+-- takes a Game
+-- then prints the best move for the active player
+putGoodMove :: Game -> Integer -> IO ()
+putGoodMove (game@(_,active,_)) depth = putStrLn move
+  where move = case goodMove game (fromInteger depth) of Just m -> show m
+                                                         Nothing -> ""
+
+-- takes a Game
+-- then pretty-prints the best move for the active player
+putGoodMoveVerbose :: Game -> Integer -> IO ()
+putGoodMoveVerbose (game@(_,active,_)) depth = putStrLn move
+  where move = case goodMove game (fromInteger depth) of Just m -> "The best move for " ++ (show active) ++ " is: " ++ (show m)
+                                                         Nothing -> "There are no moves that can be made."
+
+interactive :: Game -> Integer -> [Flag] -> IO ()
+interactive (game@(_,player,_)) depth flags =
+  do printGame flags game
+     let winner = getWinner game
+         ended = case winner of
+                      Nothing -> False
+                      _ -> True
+         d = fromInteger depth
+     if ended
+       then putStrLn $ "The winner is " ++ (show winner) ++ "."
+       else if player == Vert
+              then do putStrLn "Bot turn..."
+                      case goodMove game d of
+                           Nothing -> putStrLn "The bot failed to make a move."
+                           Just move -> case makeMove game move of
+                                             Nothing -> putStrLn "The bot attempted an invalid move."
+                                             Just newGame -> interactive newGame depth flags
+              else do putStr $ "Enter a move in format \"<col>,<row>\": "
+                      hFlush stdout
+                      input <- getLine
+                      case parseMove input of
+                           Nothing -> do putStrLn $ "Improper formatting."
+                                         interactive game depth flags
+                           Just move -> case makeMove game move of
+                                             Nothing -> do putStrLn "Invalid move."
+                                                           interactive game depth flags
+                                             Just newGame -> interactive newGame depth flags
