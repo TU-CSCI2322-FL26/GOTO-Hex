@@ -55,7 +55,7 @@ dispatch flags inputs errors
     do game <- loadGame filePath
        if elem Verbose flags -- handles '-v' flag
          then do putGoodMoveVerbose game depth
-                 putStrLn $ "The winner will be: " ++ (show $ whoMightWin game (fromInteger depth))
+                 putStrLn $ "The winner will likely be: " ++ (show $ whoMightWin game (fromInteger depth))
          else putGoodMove game depth
   where depth = case getDepth flags of
                      Just d -> d
